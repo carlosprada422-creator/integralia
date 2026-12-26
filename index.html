@@ -35,6 +35,19 @@
       box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
       outline: none;
     }
+    #err {
+      display: none;
+      width: min(100%, 900px);
+      max-height: 240px;
+      overflow: auto;
+      padding: 14px;
+      white-space: pre-wrap;
+      font: 12px/1.5 monospace;
+      color: #ffd0d0;
+      background: #3a1018;
+      border: 1px solid #a33;
+      border-radius: 10px;
+    }
     #panel {
       width: min(100%, 560px);
       padding: 28px;
@@ -72,6 +85,7 @@
       <p class="hint">Primera carga: descarga Pyodide (~30 MB) desde el CDN. Después se guarda en caché.</p>
     </div>
     <canvas id="canvas" width="1280" height="800" tabindex="0"></canvas>
+    <pre id="err"></pre>
   </div>
 
   <script src="https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.js"></script>
@@ -80,9 +94,32 @@
     const playBtn = document.getElementById("play");
     const panel = document.getElementById("panel");
     const canvas = document.getElementById("canvas");
+    const errEl = document.getElementById("err");
     const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
     let pyodide = null;
     let started = false;
+
+    function showError(msg) {
+      errEl.style.display = "block";
+      errEl.textContent = String(msg);
+      errEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    window.integraliaError = showError;
+
+    // SDL en Pyodide puede crear su propio canvas además del nuestro.
+    // Si aparece un segundo canvas, lo adoptamos y mostramos ese.
+    function adoptSdlCanvas() {
+      const extra = Array.from(document.querySelectorAll("canvas")).find(c => c !== canvas);
+      if (!extra) return;
+      canvas.remove();
+      extra.id = "canvas";
+      extra.width = 1280;
+      extra.height = 800;
+      extra.tabIndex = 0;
+      extra.style.display = "block";
+      extra.addEventListener("click", () => extra.focus());
+      extra.focus();
+    }
 
     async function prepare() {
       try {
@@ -122,11 +159,18 @@ sys.path.insert(0, str(root))
       playBtn.disabled = true;
       panel.style.display = "none";
       canvas.style.display = "block";
+      canvas.addEventListener("click", () => canvas.focus());
       canvas.focus();
       statusEl.textContent = "";
-      await pyodide.runPythonAsync(
-        'exec(compile(open("/home/pyodide/integralia_web/web_main.py", encoding="utf-8").read(), "web_main.py", "exec"))'
-      );
+      try {
+        await pyodide.runPythonAsync(
+          'exec(compile(open("/home/pyodide/integralia_web/web_main.py", encoding="utf-8").read(), "web_main.py", "exec"))'
+        );
+        setTimeout(adoptSdlCanvas, 900);
+      } catch (err) {
+        console.error(err);
+        showError("Error al iniciar el juego:\n" + (err.message || err));
+      }
     });
 
     prepare();
