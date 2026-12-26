@@ -124,10 +124,12 @@
     async function prepare() {
       try {
         statusEl.textContent = "1/4 · Cargando Python en el navegador…";
-        pyodide = await loadPyodide({ indexURL: PYODIDE_URL, canvas });
+        pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
 
         statusEl.textContent = "2/4 · Cargando Pygame, SymPy y NumPy…";
         await pyodide.loadPackage(["pygame-ce", "sympy", "numpy"]);
+        // Enlaza el canvas visible con SDL2 de pygame-ce (obligatorio en Pyodide).
+        pyodide.canvas.setCanvas2D(canvas);
 
         statusEl.textContent = "3/4 · Descomprimiendo Integralia…";
         const resp = await fetch("./integralia_web.zip");
